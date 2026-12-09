@@ -7,6 +7,7 @@
 #include "ds/actors.h"
 #include "endpoints/rpc_context_impl.h"
 #include "http/http_parser.h"
+#include "node/node_types.h"
 #include "node/rpc/rpc_handler.h"
 #include "node/rpc/rpc_map.h"
 
@@ -55,7 +56,6 @@ namespace http
     std::vector<uint8_t> serialised_request;
 
     ccf::http::HeaderMap response_headers;
-    ccf::http::HeaderMap response_trailers;
     std::vector<uint8_t> response_body;
     ccf::http_status response_status = HTTP_STATUS_OK;
 
@@ -130,19 +130,9 @@ namespace http
       return response_headers;
     }
 
-    [[nodiscard]] ccf::http::HeaderMap get_response_trailers() const
-    {
-      return response_trailers;
-    }
-
     [[nodiscard]] ccf::http_status get_response_http_status() const
     {
       return response_status;
-    }
-
-    [[nodiscard]] ccf::FrameFormat frame_format() const override
-    {
-      return ccf::FrameFormat::http;
     }
 
     [[nodiscard]] const std::vector<uint8_t>& get_request_body() const override
@@ -265,12 +255,6 @@ namespace http
     void clear_response_headers() override
     {
       response_headers.clear();
-    }
-
-    void set_response_trailer(
-      const std::string_view& name, const std::string_view& value) override
-    {
-      response_trailers[std::string(name)] = value;
     }
 
     void set_apply_writes(bool apply) override

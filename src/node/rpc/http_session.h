@@ -129,7 +129,6 @@ namespace http
         send_response(
           HTTP_STATUS_BAD_REQUEST,
           std::move(headers),
-          {},
           std::move(response_body));
 
         close_session();
@@ -221,7 +220,6 @@ namespace http
                   *self,
                   rpc_ctx->get_response_http_status(),
                   rpc_ctx->get_response_headers(),
-                  rpc_ctx->get_response_trailers(),
                   std::move(rpc_ctx->take_response_body()));
               }
               catch (const std::exception& e)
@@ -247,7 +245,6 @@ namespace http
           send_response(
             rpc_ctx->get_response_http_status(),
             rpc_ctx->get_response_headers(),
-            rpc_ctx->get_response_trailers(),
             std::move(rpc_ctx->take_response_body()));
 
           if (rpc_ctx->terminate_session)
@@ -275,14 +272,8 @@ namespace http
       ccf::ThreadedSession& session,
       ccf::http_status status_code,
       ccf::http::HeaderMap&& headers,
-      ccf::http::HeaderMap&& trailers,
       std::vector<uint8_t>&& body)
     {
-      if (!trailers.empty())
-      {
-        throw std::logic_error("Cannot return trailers over HTTP/1");
-      }
-
       auto response = ::http::Response(status_code);
       for (const auto& [k, v] : headers)
       {
@@ -302,15 +293,10 @@ namespace http
     bool send_response(
       ccf::http_status status_code,
       ccf::http::HeaderMap&& headers,
-      ccf::http::HeaderMap&& trailers,
       std::vector<uint8_t>&& body) override
     {
       return send_response_impl(
-        *this,
-        status_code,
-        std::move(headers),
-        std::move(trailers),
-        std::move(body));
+        *this, status_code, std::move(headers), std::move(body));
     }
   };
 }

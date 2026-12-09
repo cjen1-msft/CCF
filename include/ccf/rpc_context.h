@@ -5,13 +5,11 @@
 #include "ccf/claims_digest.h"
 #include "ccf/crypto/sha256_hash.h"
 #include "ccf/endpoints/endpoint_context.h"
-#include "ccf/frame_format.h"
 #include "ccf/http_consts.h"
 #include "ccf/http_header_map.h"
 #include "ccf/odata_error.h"
 #include "ccf/redirect.h"
 #include "ccf/rest_verb.h"
-#include "ccf/service/signed_req.h"
 #include "ccf/tx_id.h"
 
 #include <vector>
@@ -110,10 +108,6 @@ namespace ccf
     /// Returns full URL provided in request, rather than split into path +
     /// query.
     [[nodiscard]] virtual const std::string& get_request_url() const = 0;
-
-    /// Returns frame format describing the protocol that the request was
-    /// received over.
-    [[nodiscard]] virtual ccf::FrameFormat frame_format() const = 0;
     ///@}
 
     /// \defgroup Construct response
@@ -149,19 +143,6 @@ namespace ccf
     }
 
     virtual void clear_response_headers() = 0;
-
-    virtual void set_response_trailer(
-      const std::string_view& name, const std::string_view& value) = 0;
-
-    virtual void set_response_trailer(const std::string_view& name, size_t n)
-    {
-      set_response_trailer(name, std::to_string(n));
-    }
-
-    virtual void set_response_trailer(const http::HeaderKeyValue& kv)
-    {
-      set_response_trailer(kv.first, kv.second);
-    }
 
     virtual void set_response_json(
       const nlohmann::json& body, http_status status) = 0;
