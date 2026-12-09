@@ -4,7 +4,6 @@
 
 #include "ccf/crypto/sha256_hash.h"
 #include "ccf/entity_id.h"
-#include "ccf/frame_format.h"
 #include "ccf/tx_id.h"
 
 #include <cstdint>
@@ -12,6 +11,11 @@
 
 namespace ccf
 {
+  enum class FrameFormat : uint8_t
+  {
+    http = 0
+  };
+
   using Node2NodeMsg = uint64_t;
 
   // NOLINTBEGIN(performance-enum-size)

@@ -1218,14 +1218,9 @@ TEST_CASE("COSE verifier imports public keys and certificates")
   {
     std::vector<uint8_t> pem_bytes(
       cert_pem.data(), cert_pem.data() + cert_pem.size());
-    auto verifier = ccf::crypto::make_cose_verifier_any_cert(pem_bytes);
     std::span<uint8_t> authned;
+    auto verifier = ccf::crypto::make_cose_verifier_from_pem_cert(cert_pem);
     CHECK(verifier->verify(envelope, authned));
-    verifier = ccf::crypto::make_cose_verifier_from_pem_cert(cert_pem);
-    CHECK(verifier->verify(envelope, authned));
-    CHECK_THROWS_AS(
-      ccf::crypto::make_cose_verifier_from_der_cert(pem_bytes),
-      std::invalid_argument);
     CHECK_THROWS_AS(
       std::ignore = ccf::crypto::COSEKey::from_der_cert(pem_bytes),
       std::invalid_argument);
@@ -1233,12 +1228,8 @@ TEST_CASE("COSE verifier imports public keys and certificates")
 
   SUBCASE("DER certificate bytes")
   {
-    auto verifier = ccf::crypto::make_cose_verifier_any_cert(cert_der);
     std::span<uint8_t> authned;
-    CHECK(verifier->verify(envelope, authned));
-    verifier = ccf::crypto::make_cose_verifier_from_der_cert(cert_der);
-    CHECK(verifier->verify(envelope, authned));
-    verifier = ccf::crypto::make_cose_verifier_from_key(
+    auto verifier = ccf::crypto::make_cose_verifier_from_key(
       ccf::crypto::COSEKey::from_der_cert(cert_der));
     CHECK(verifier->verify(envelope, authned));
   }
@@ -1314,9 +1305,6 @@ TEST_CASE("COSE verifier imports public keys and certificates")
         kp->private_key_pem(),
         cert_pem);
       CHECK_THROWS_AS(
-        ccf::crypto::make_cose_verifier_any_cert(unsupported_cert.raw()),
-        std::invalid_argument);
-      CHECK_THROWS_AS(
         ccf::crypto::make_cose_verifier_from_pem_cert(unsupported_cert),
         std::invalid_argument);
       CHECK_THROWS_AS(
@@ -1353,9 +1341,6 @@ TEST_CASE("COSE verifier imports public keys and certificates")
         ccf::crypto::OpenSSL::cose_key_from_x509(parse_der_cert(weak_cert_der)),
       std::invalid_argument);
     CHECK_THROWS_AS(
-      ccf::crypto::make_cose_verifier_from_der_cert(weak_cert_der),
-      std::invalid_argument);
-    CHECK_THROWS_AS(
       ccf::crypto::make_cose_verifier_from_key(weak_key->public_key_der()),
       std::runtime_error);
   }
@@ -1372,10 +1357,6 @@ TEST_CASE("COSE verifier imports public keys and certificates")
     REQUIRE(key_in_cert != invalid_der.end());
     // Keep the certificate parseable but move its EC point off the curve.
     *(key_in_cert + public_key.size() - 1) ^= 0xff;
-    CHECK_THROWS_WITH_AS(
-      ccf::crypto::make_cose_verifier_from_der_cert(invalid_der),
-      doctest::Contains("Failed to get certificate public key"),
-      std::invalid_argument);
     CHECK_THROWS_AS(
       std::ignore = ccf::crypto::COSEKey::from_der_cert(invalid_der),
       std::invalid_argument);
@@ -1393,19 +1374,6 @@ TEST_CASE("COSE verifier imports public keys and certificates")
       ccf::crypto::make_cose_verifier_from_key(std::span<const uint8_t>{}),
       "Invalid public key size",
       std::runtime_error);
-    CHECK_THROWS_WITH_AS(
-      ccf::crypto::make_cose_verifier_any_cert({}),
-      "Invalid certificate size",
-      std::invalid_argument);
-    CHECK_THROWS_WITH_AS(
-      ccf::crypto::make_cose_verifier_from_der_cert({}),
-      "Invalid certificate size",
-      std::invalid_argument);
-    CHECK_THROWS_AS(
-      ccf::crypto::make_cose_verifier_any_cert(garbage), std::invalid_argument);
-    CHECK_THROWS_AS(
-      ccf::crypto::make_cose_verifier_from_der_cert(garbage),
-      std::invalid_argument);
     CHECK_THROWS_AS(
       std::ignore = ccf::crypto::COSEKey::from_der_cert(garbage),
       std::invalid_argument);

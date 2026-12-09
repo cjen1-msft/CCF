@@ -18,7 +18,6 @@ namespace ccf::http
     virtual bool send_response(
       http_status status_code,
       http::HeaderMap&& headers,
-      http::HeaderMap&& trailers,
       std::vector<uint8_t>&& body) = 0;
 
     bool send_odata_error_response(ccf::ErrorDetails&& error)
@@ -32,7 +31,7 @@ namespace ccf::http
       headers[http::headers::CONTENT_TYPE] =
         http::headervalues::contenttype::JSON;
 
-      return send_response(error.status, std::move(headers), {}, std::move(v));
+      return send_response(error.status, std::move(headers), std::move(v));
     }
   };
 }

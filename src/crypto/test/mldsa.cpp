@@ -716,7 +716,7 @@ TEST_CASE("ML-DSA certificates")
           (void)verifier->verify_hash(std::vector<uint8_t>(32, 0), signature),
           std::logic_error);
       }
-      CHECK(get_subject_name(cert) == subject);
+      CHECK(make_verifier(cert)->subject() == subject);
       CHECK(
         make_mldsa_public_key(make_verifier(cert)->public_key_der(), info.id)
           ->verify(message, signature));
@@ -742,7 +742,7 @@ TEST_CASE("ML-DSA certificates")
       const auto endorsed = key->sign_csr(cert, csr, valid_from, valid_to);
       const auto endorsed_verifier = make_verifier(endorsed);
       CHECK(endorsed_verifier->public_key_der() == node_key->public_key_der());
-      CHECK(get_subject_name(endorsed) == "CN=CCF Node");
+      CHECK(endorsed_verifier->subject() == "CN=CCF Node");
       CHECK(
         endorsed_verifier->validity_period() == classical->validity_period());
       CHECK_FALSE(endorsed_verifier->is_self_signed());
@@ -774,7 +774,7 @@ TEST_CASE("ML-DSA certificates")
       CHECK(
         make_verifier(reissued)->public_key_der() ==
         node_key->public_key_der());
-      CHECK(get_subject_name(reissued) == "CN=Previous Service");
+      CHECK(make_verifier(reissued)->subject() == "CN=Previous Service");
       CHECK(make_verifier(reissued)->verify_certificate({&cert}, {}, true));
       CHECK(X509_check_ca(parse_cert(reissued)) == 1);
 
@@ -806,12 +806,13 @@ TEST_CASE("ML-DSA certificates")
       // the classical certificate's subject.
       const auto multi_rdn = make_ec_key_pair()->self_sign(
         "CN=CCF Service,O=CCF User", valid_from, valid_to);
-      const auto subject_der = make_verifier(multi_rdn)->subject_der();
+      const auto multi_rdn_verifier = make_verifier(multi_rdn);
+      const auto subject_der = multi_rdn_verifier->subject_der();
       CHECK_THROWS((void)key->self_sign(
-        get_subject_name(multi_rdn), valid_from, valid_to));
+        multi_rdn_verifier->subject(), valid_from, valid_to));
       const auto copied = key->self_sign(subject_der, valid_from, valid_to);
       CHECK(make_verifier(copied)->subject_der() == subject_der);
-      CHECK(make_verifier(copied)->subject() == get_subject_name(multi_rdn));
+      CHECK(make_verifier(copied)->subject() == multi_rdn_verifier->subject());
       const auto copied_csr =
         key->create_csr(subject_der, {}, node_key->public_key_pem());
       CHECK(

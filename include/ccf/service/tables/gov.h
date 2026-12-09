@@ -66,24 +66,6 @@ namespace ccf::jsgov
   DECLARE_JSON_OPTIONAL_FIELDS(
     ProposalInfo, final_votes, vote_failures, failure);
 
-  /// Proposal summary constructed while executing/resolving proposal ballots
-  struct ProposalInfoSummary
-  {
-    ccf::ProposalId proposal_id;
-    ccf::MemberId proposer_id;
-    ccf::ProposalState state;
-    size_t ballot_count;
-    std::optional<Votes> votes = std::nullopt;
-    std::optional<VoteFailures> vote_failures = std::nullopt;
-    std::optional<Failure> failure = std::nullopt;
-  };
-
-  DECLARE_JSON_TYPE_WITH_OPTIONAL_FIELDS(ProposalInfoSummary);
-  DECLARE_JSON_REQUIRED_FIELDS(
-    ProposalInfoSummary, proposal_id, proposer_id, state, ballot_count);
-  DECLARE_JSON_OPTIONAL_FIELDS(
-    ProposalInfoSummary, votes, vote_failures, failure);
-
   using ProposalMap =
     ccf::kv::RawCopySerialisedMap<ccf::ProposalId, std::vector<uint8_t>>;
   using ProposalInfoMap = ServiceMap<ccf::ProposalId, ProposalInfo>;
@@ -93,31 +75,6 @@ namespace ccf::jsgov
     static constexpr auto PROPOSALS = "public:ccf.gov.proposals";
     static constexpr auto PROPOSALS_INFO = "public:ccf.gov.proposals_info";
   }
-
-  struct Action
-  {
-    std::string name;
-    nlohmann::json args;
-  };
-
-  DECLARE_JSON_TYPE(Action);
-  DECLARE_JSON_REQUIRED_FIELDS(Action, name, args);
-
-  struct Proposal
-  {
-    std::vector<Action> actions;
-  };
-
-  DECLARE_JSON_TYPE(Proposal);
-  DECLARE_JSON_REQUIRED_FIELDS(Proposal, actions);
-
-  struct Ballot
-  {
-    std::string ballot;
-  };
-
-  DECLARE_JSON_TYPE(Ballot);
-  DECLARE_JSON_REQUIRED_FIELDS(Ballot, ballot);
 }
 
 template <>

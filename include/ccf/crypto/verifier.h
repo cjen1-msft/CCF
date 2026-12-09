@@ -157,17 +157,6 @@ namespace ccf::crypto
     [[nodiscard]] virtual std::pair<std::string, std::string> validity_period()
       const = 0;
 
-    /** The number of seconds of the validity period of the certificate
-     * remaining at @p now. Both ends of the period are included, so this is
-     * the whole period before it starts, and 0 once it has expired */
-    [[nodiscard]] virtual size_t remaining_seconds(
-      const ccf::nonstd::SystemClock::time_point& now) const = 0;
-
-    /** The fraction, from 0.0 to 1.0, of the validity period of the
-     * certificate remaining at @p now */
-    [[nodiscard]] virtual double remaining_percentage(
-      const ccf::nonstd::SystemClock::time_point& now) const = 0;
-
     /** The subject name of the certificate */
     [[nodiscard]] virtual std::string subject() const = 0;
 
@@ -220,6 +209,4 @@ namespace ccf::crypto
     const std::vector<uint8_t>& der);
 
   ccf::crypto::Pem public_key_pem_from_cert(const std::vector<uint8_t>& der);
-
-  std::string get_subject_name(const Pem& cert);
 }

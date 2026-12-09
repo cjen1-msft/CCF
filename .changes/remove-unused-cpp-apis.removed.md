@@ -1,0 +1,2 @@
+Removed unused and obsolete public C++ headers and APIs, including HTTP/2 trailer plumbing, HTTP-Signature constants, `Authority::ACME`, `ConsensusType::BFT`, `SeqnosByKey_InMemory`, `SeqnosForValue_Bucketed`, `EndpointRegistry::set_default`, and unused crypto, JS, and OData helpers.
+See the [7.x to 8.x migration guide](doc/releases/migration_7_x_to_8_x.rst#removed-deprecated-c-headers-and-apis) for details.

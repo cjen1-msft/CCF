@@ -80,14 +80,6 @@ namespace ccf::endpoints
       }
 
       {
-        const auto& deprecated = endpoint->openapi_deprecated;
-        if (deprecated.has_value())
-        {
-          path_op["deprecated"] = deprecated.value();
-        }
-      }
-
-      {
         const auto& description = endpoint->openapi_description;
         if (description.has_value())
         {
@@ -302,16 +294,6 @@ namespace ccf::endpoints
     }
   }
 
-  void EndpointRegistry::set_default(
-    EndpointFunction f, const AuthnPolicies& ap)
-  {
-    auto tmp = std::make_shared<Endpoint>();
-    tmp->func = f;
-    tmp->authn_policies = ap;
-
-    default_endpoint = std::move(tmp);
-  }
-
   void EndpointRegistry::build_api(
     nlohmann::json& document, ccf::kv::ReadOnlyTx& tx)
   {
@@ -471,11 +453,6 @@ namespace ccf::endpoints
       {
         return matches[0];
       }
-    }
-
-    if (default_endpoint != nullptr)
-    {
-      return default_endpoint;
     }
 
     return nullptr;

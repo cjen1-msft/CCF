@@ -3,7 +3,6 @@
 
 #include "ccf/ds/x509_time_fmt.h"
 #include "ccf/indexing/strategies/seqnos_by_key_bucketed.h"
-#include "ccf/indexing/strategies/seqnos_by_key_in_memory.h"
 #include "consensus/aft/cft.h"
 #include "consensus/aft/test/logging_stub.h"
 #include "consensus/test/ledger_stub.h"
@@ -11,6 +10,7 @@
 #include "indexing/enclave_lfs_access.h"
 #include "indexing/historical_transaction_fetcher.h"
 #include "indexing/test/common.h"
+#include "indexing/test/seqnos_by_key_in_memory.h"
 #include "node/share_manager.h"
 
 #include <format>

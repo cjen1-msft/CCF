@@ -56,14 +56,8 @@ namespace ccf::crypto
     using COSEVerifier_OpenSSL::COSEVerifier_OpenSSL;
 
   public:
-    /// Accepts PEM or DER certificate (auto-detects format).
-    static std::unique_ptr<COSECertVerifier_OpenSSL> from_any(
-      const std::vector<uint8_t>& certificate);
     /// PEM certificate only.
     static std::unique_ptr<COSECertVerifier_OpenSSL> from_pem(const Pem& pem);
-    /// DER certificate only.
-    static std::unique_ptr<COSECertVerifier_OpenSSL> from_der(
-      const std::vector<uint8_t>& der);
   };
 
   class COSEKeyVerifier_OpenSSL : public COSEVerifier_OpenSSL

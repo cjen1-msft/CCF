@@ -17,14 +17,12 @@ namespace ccf
   {
     NODE,
     SERVICE,
-    ACME, // DEPRECATED
     UNSECURED
   };
   DECLARE_JSON_ENUM(
     Authority,
     {{Authority::NODE, "Node"},
      {Authority::SERVICE, "Service"},
-     {Authority::ACME, "ACME"}, // DEPRECATED
      {Authority::UNSECURED, "Unsecured"}});
 
   using ApplicationProtocol = std::string;
@@ -299,10 +297,6 @@ struct std::formatter<ccf::Authority>
       case (ccf::Authority::SERVICE):
       {
         return std::format_to(ctx.out(), "Service");
-      }
-      case (ccf::Authority::ACME):
-      {
-        return std::format_to(ctx.out(), "ACME");
       }
       case (ccf::Authority::UNSECURED):
       {

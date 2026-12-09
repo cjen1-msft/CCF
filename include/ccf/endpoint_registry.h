@@ -166,7 +166,6 @@ namespace ccf::endpoints
     }
 
   protected:
-    EndpointPtr default_endpoint;
     std::map<std::string, std::map<RESTVerb, EndpointPtr>>
       fully_qualified_endpoints;
     std::map<
@@ -239,16 +238,6 @@ namespace ccf::endpoints
      * @param endpoint Endpoint object describing the new resource to install
      */
     void install(Endpoint& endpoint) override;
-
-    /** Set a default EndpointFunction
-     *
-     * The default EndpointFunction is only invoked if no specific
-     * EndpointFunction was found.
-     *
-     * @param f Method implementation
-     * @param ap Authentication policy
-     */
-    void set_default(EndpointFunction f, const AuthnPolicies& ap);
 
     /** Populate document with all supported methods
      *
