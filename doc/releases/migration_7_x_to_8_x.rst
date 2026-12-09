@@ -146,6 +146,22 @@ The following public C++ headers and compatibility APIs, deprecated in 7.x or ea
      - TAV verifies AMD root signing keys internally during ``ccf::pal::verify_snp_attestation_report()`` and ``ccf::pal::verify_snp_attestation_report_and_get()``
    * - Unused legacy aliases ``ccf::historical::CheckAvailability``, ``ccf::OpenIDJWKMetadataLegacy``, and ``ccf::JwtPublicSigningKeysMetadataLegacy``
      - ``ccf::historical::CheckHistoricalTxStatus``, ``ccf::OpenIDJWKMetadata``, and ``ccf::JwtPublicSigningKeysMetadata``
+   * - ``ccf/frame_format.h`` and ``ccf::RpcContext::frame_format()``
+     - None (HTTP/1.1 is the only built-in RPC frame format)
+   * - ``ccf::RpcContext::set_response_trailer()`` and ``ccf::http::headers::TRAILER``
+     - None (HTTP/2 server support was removed)
+   * - HTTP-Signature constants in ``ccf/http_consts.h`` (``SIGN_*``, ``DIGEST_SHA256``, ``required_signature_headers``, ``headers::DIGEST``, ``headers::DATE``) and unused OData error codes in ``ccf/odata_error.h`` (``NotImplemented``, ``RequestNotSigned``, ``KeyNotFound``, ``TransactionNotFound``, ``UnknownCertificate``, ``ExecutorDispatchFailed``, ``ConsensusTypeMismatch``)
+     - None
+   * - ``ccf::Authority::ACME``, ``ccf::ConsensusType::BFT``, ``ccf::JwtIssuerKeyFilter``, ``ccf::pal::SgxAttestationReportData`` (and ``sgx_attestation_report_data_size``), and unused ``ccf::jsgov::{ProposalInfoSummary, Action, Proposal, Ballot}``
+     - None
+   * - ``ccf::crypto::Verifier::remaining_seconds()``, ``remaining_percentage()``, ``ccf::crypto::get_subject_name()``, ``ccf::crypto::ECKeyPair::create_csr_der()``, ``ccf::crypto::make_cose_verifier_any_cert()``, ``ccf::crypto::make_cose_verifier_from_der_cert()``, ``Unique_X509_CRL``, and ``Unique_X509_REQ_DER``
+     - Use ``Verifier::validity_period()``, ``Verifier::subject()``, ``ECKeyPair::create_csr()``, ``make_cose_verifier_from_pem_cert()``, or ``make_cose_verifier_from_key(COSEKey::from_der_cert(...))``
+   * - ``ccf::endpoints::EndpointRegistry::set_default()``, ``ccf::endpoints::Endpoint::set_openapi_deprecated()``, and ``set_openapi_deprecated_replaced()``
+     - None
+   * - ``ccf::js::core::Context::{extract_string_array, new_type_error, new_tag_value, duplicate_value}`` and ``BaseDynamicJSEndpointRegistryT::get_custom_endpoint_properties_v1()``
+     - None
+   * - ``ccf/indexing/strategies/seqnos_by_key_in_memory.h``, ``ccf::indexing::strategies::SeqnosForValue_Bucketed``, and ``ccf::nonstd::{value_dependent_false, value_dependent_false_v, tuple_for_each}``
+     - Use ``ccf::indexing::strategies::SeqnosByKey_Bucketed``
 
 Removed Deprecated Python SDK Compatibility APIs
 ------------------------------------------------
