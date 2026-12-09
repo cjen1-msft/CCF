@@ -66,11 +66,6 @@ namespace ccf::crypto
       const std::vector<SubjectAltName>& subject_alt_names,
       const std::optional<Pem>& public_key = std::nullopt) const override;
 
-    [[nodiscard]] std::vector<uint8_t> create_csr_der(
-      const std::string& subject_name,
-      const std::vector<SubjectAltName>& subject_alt_names,
-      const std::optional<Pem>& public_key = std::nullopt) const override;
-
     [[nodiscard]] Pem sign_csr_impl(
       const std::optional<Pem>& issuer_cert,
       const Pem& signing_request,

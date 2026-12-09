@@ -52,7 +52,6 @@
         "enum": [
           "Node",
           "Service",
-          "ACME",
           "Unsecured"
         ],
         "type": "string"
@@ -211,8 +210,7 @@
       },
       "ConsensusType": {
         "enum": [
-          "CFT",
-          "BFT"
+          "CFT"
         ],
         "type": "string"
       },

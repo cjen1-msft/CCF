@@ -80,14 +80,6 @@ namespace ccf::endpoints
       }
 
       {
-        const auto& deprecated = endpoint->openapi_deprecated;
-        if (deprecated.has_value())
-        {
-          path_op["deprecated"] = deprecated.value();
-        }
-      }
-
-      {
         const auto& description = endpoint->openapi_description;
         if (description.has_value())
         {

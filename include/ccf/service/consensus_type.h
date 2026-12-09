@@ -8,10 +8,8 @@ namespace ccf
 {
   enum ConsensusType : uint8_t
   {
-    CFT = 0,
-    BFT = 1
+    CFT = 0
   };
 
-  DECLARE_JSON_ENUM(
-    ConsensusType, {{ConsensusType::CFT, "CFT"}, {ConsensusType::BFT, "BFT"}});
+  DECLARE_JSON_ENUM(ConsensusType, {{ConsensusType::CFT, "CFT"}});
 }

@@ -35,12 +35,6 @@ namespace ccf::crypto
 
     std::pair<std::string, std::string> validity_period() const override;
 
-    size_t remaining_seconds(
-      const ccf::nonstd::SystemClock::time_point& now) const override;
-
-    double remaining_percentage(
-      const ccf::nonstd::SystemClock::time_point& now) const override;
-
     std::string subject() const override;
 
     std::vector<uint8_t> subject_der() const override;

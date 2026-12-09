@@ -221,25 +221,6 @@ namespace ccf::crypto
       subject_name_from_der(subject_name_der), subject_alt_names, public_key));
   }
 
-  std::vector<uint8_t> ECKeyPair_OpenSSL::create_csr_der(
-    const std::string& subject_name,
-    const std::vector<SubjectAltName>& subject_alt_names,
-    const std::optional<Pem>& public_key) const
-  {
-    Unique_X509_REQ req = create_req(
-      subject_name_from_string(subject_name), subject_alt_names, public_key);
-
-    Unique_BIO mem;
-    CHECK1(i2d_X509_REQ_bio(mem, req));
-
-    BUF_MEM* bptr = nullptr;
-    BIO_get_mem_ptr(mem, &bptr);
-
-    return {
-      reinterpret_cast<uint8_t*>(bptr->data),
-      reinterpret_cast<uint8_t*>(bptr->data) + bptr->length};
-  }
-
   Pem ECKeyPair_OpenSSL::sign_csr_impl(
     const std::optional<Pem>& issuer_cert,
     const Pem& signing_request,

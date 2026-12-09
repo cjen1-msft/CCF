@@ -266,17 +266,6 @@ namespace ccf::crypto::OpenSSL
     {}
   };
 
-  struct Unique_X509_CRL
-    : public Unique_SSL_OBJECT<X509_CRL, X509_CRL_new, X509_CRL_free>
-  {
-    using Unique_SSL_OBJECT::Unique_SSL_OBJECT;
-
-    Unique_X509_CRL(BIO* mem) :
-      Unique_SSL_OBJECT(
-        PEM_read_bio_X509_CRL(mem, nullptr, nullptr, nullptr), X509_CRL_free)
-    {}
-  };
-
   static const char pem_prefix[] = "-----BEGIN CERTIFICATE-----";
   // -1 for the null terminator
   static constexpr size_t pem_prefix_len = sizeof(pem_prefix) - 1;
@@ -519,15 +508,6 @@ namespace ccf::crypto::OpenSSL
     Unique_EVP_PKEY() = default;
 
     Unique_EVP_PKEY(EVP_PKEY* key) : Unique_SSL_OBJECT(key, EVP_PKEY_free) {}
-  };
-
-  struct Unique_X509_REQ_DER
-    : public Unique_SSL_OBJECT<X509_REQ, X509_REQ_new, X509_REQ_free>
-  {
-    Unique_X509_REQ_DER(BIO* mem) :
-      Unique_SSL_OBJECT::Unique_SSL_OBJECT(
-        d2i_X509_REQ_bio(mem, nullptr), X509_REQ_free)
-    {}
   };
 
   /// Returns the bytes accumulated in a memory BIO.

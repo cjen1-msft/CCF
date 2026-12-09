@@ -1196,12 +1196,6 @@ void create_csr_and_extract_pubk()
 TEST_CASE("Extract public key from csr")
 {
   create_csr_and_extract_pubk<ECKeyPair_OpenSSL>();
-
-  const auto kp = make_ec_key_pair();
-  const auto csr_der = kp->create_csr_der("CN=name", {});
-  REQUIRE(
-    public_key_pem_from_csr(pem_from_der("CERTIFICATE REQUEST", csr_der)) ==
-    kp->public_key_pem());
 }
 
 template <typename T, typename S>
@@ -2494,86 +2488,10 @@ TEST_CASE("X509 chain common validity period")
 
 TEST_CASE("Certificate validity period")
 {
-  using namespace std::literals;
   const auto kp = make_ec_key_pair();
   REQUIRE_THROWS_AS(
     (void)kp->self_sign("CN=name", "20240102000000Z", "20240101000000Z"),
     std::logic_error);
-
-  const auto cert =
-    kp->self_sign("CN=name", "20240101000000Z", "20240102000000Z");
-  const auto verifier = make_verifier(cert);
-  const auto midpoint = ccf::ds::time_point_from_string("20240101120000Z");
-  const auto not_before = midpoint - 12h;
-  const auto not_after = midpoint + 12h;
-  // Both ends of the validity period are included, so it lasts 86401s
-  CHECK(verifier->remaining_seconds(midpoint) == 43201);
-  CHECK(
-    verifier->remaining_percentage(midpoint) ==
-    doctest::Approx(43201.0 / 86401));
-  CHECK(verifier->remaining_seconds(not_before) == 86401);
-  CHECK(verifier->remaining_percentage(not_before) == doctest::Approx(1.0));
-  CHECK(verifier->remaining_seconds(not_after) == 1);
-  CHECK(
-    verifier->remaining_percentage(not_after) == doctest::Approx(1.0 / 86401));
-
-  // Before the period starts, all of it remains
-  CHECK(verifier->remaining_seconds(not_before - 1s) == 86401);
-  CHECK(
-    verifier->remaining_percentage(not_before - 1s) == doctest::Approx(1.0));
-  CHECK(verifier->remaining_seconds(midpoint - 24h) == 86401);
-  CHECK(verifier->remaining_percentage(midpoint - 24h) == doctest::Approx(1.0));
-
-  // After it ends, none of it does
-  CHECK(verifier->remaining_seconds(not_after + 1s) == 0);
-  CHECK(verifier->remaining_percentage(not_after + 1s) == doctest::Approx(0.0));
-  CHECK(verifier->remaining_seconds(midpoint + 24h) == 0);
-  CHECK(verifier->remaining_percentage(midpoint + 24h) == doctest::Approx(0.0));
-
-  // CCF refuses to issue a certificate whose period is a single second or
-  // ends before it starts, but a verifier accepts any certificate without
-  // checking its signature, so forge both by rewriting notBefore on an
-  // issued certificate.
-  {
-    const auto der = cert_pem_to_der(cert);
-    OpenSSL::Unique_BIO in(der);
-    OpenSSL::Unique_X509 x509(in, false, /*check_null=*/true);
-    const auto with_not_before = [&](const std::string& from) {
-      OpenSSL::Unique_X509_TIME tp(from);
-      REQUIRE(X509_set1_notBefore(x509, tp) == 1);
-      OpenSSL::Unique_BIO out;
-      REQUIRE(i2d_X509_bio(out, x509) == 1);
-      BUF_MEM* bptr = nullptr;
-      REQUIRE(BIO_get_mem_ptr(out, &bptr) > 0);
-      const auto v = make_verifier(std::vector<uint8_t>(
-        reinterpret_cast<uint8_t*>(bptr->data),
-        reinterpret_cast<uint8_t*>(bptr->data) + bptr->length));
-      REQUIRE(v->validity_period() == std::make_pair(from, "20240102000000Z"s));
-      return v;
-    };
-
-    // A period of a single second is all or nothing
-    const auto single_second = with_not_before("20240102000000Z");
-    CHECK(single_second->remaining_seconds(not_after - 1s) == 1);
-    CHECK(
-      single_second->remaining_percentage(not_after - 1s) ==
-      doctest::Approx(1.0));
-    CHECK(single_second->remaining_seconds(not_after) == 1);
-    CHECK(
-      single_second->remaining_percentage(not_after) == doctest::Approx(1.0));
-    CHECK(single_second->remaining_seconds(not_after + 1s) == 0);
-    CHECK(
-      single_second->remaining_percentage(not_after + 1s) ==
-      doctest::Approx(0.0));
-
-    // Nothing of an inverted period remains
-    const auto inverted = with_not_before("20240102000001Z");
-    for (const auto now : {not_before, midpoint, not_after, not_after + 1s})
-    {
-      CHECK(inverted->remaining_seconds(now) == 0);
-      CHECK(inverted->remaining_percentage(now) == doctest::Approx(0.0));
-    }
-  }
 }
 
 TEST_CASE("hmac")

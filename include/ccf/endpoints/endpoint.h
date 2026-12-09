@@ -319,7 +319,6 @@ namespace ccf::endpoints
 
     std::optional<std::string> openapi_summary = std::nullopt;
     std::optional<std::string> openapi_description = std::nullopt;
-    std::optional<bool> openapi_deprecated = std::nullopt;
 
     /** Set the OpenAPI description for the endpoint.
      *
@@ -332,20 +331,6 @@ namespace ccf::endpoints
      * @return This Endpoint for further modification
      */
     Endpoint& set_openapi_summary(const std::string& summary);
-
-    /** Set the endpoint as deprecated.
-     *
-     * @return This Endpoint for further modification
-     */
-    Endpoint& set_openapi_deprecated(bool is_deprecated);
-
-    /** Set the endpoint as deprecated and overwrites the description to include
-     * deprecation version and point to a replacement endpoint.
-     *
-     * @return This Endpoint for further modification
-     */
-    Endpoint& set_openapi_deprecated_replaced(
-      const std::string& deprecation_version, const std::string& replacement);
 
     /** Whether the endpoint should be omitted from the OpenAPI document.
      *
