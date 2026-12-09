@@ -97,11 +97,6 @@ namespace ccf::js::core
     [[nodiscard]] JSWrappedValue wrap(JSValue&& val) const;
     [[nodiscard]] JSWrappedValue wrap(const JSValue& val) const;
 
-    // If the first argument is a string-array, populates the second, and
-    // returns undefined. Otherwise returns a JS error value.
-    JSValue extract_string_array(
-      JSValueConst& argv, std::vector<std::string>& out);
-
     std::pair<std::string, std::optional<std::string>> error_message();
 
     // Getters
@@ -155,15 +150,11 @@ namespace ccf::js::core
       const char* buf, size_t buf_len) const;
     [[nodiscard]] JSWrappedValue new_string_len(
       std::span<const uint8_t> buf) const;
-    JSWrappedValue new_type_error(const char* fmt, ...) const;
     JSWrappedValue new_internal_error(const char* fmt, ...) const;
-    [[nodiscard]] JSWrappedValue new_tag_value(int tag, int32_t val = 0) const;
     JSWrappedValue new_c_function(
       JSCFunction* func, const char* name, int length) const;
     JSWrappedValue new_getter_c_function(
       JSCFunction* func, const char* name, size_t arg_count = 0) const;
-
-    [[nodiscard]] JSWrappedValue duplicate_value(JSValueConst original) const;
 
     JSWrappedValue eval(
       const char* input,

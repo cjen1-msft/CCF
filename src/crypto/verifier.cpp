@@ -40,11 +40,6 @@ namespace ccf::crypto
     return make_unique_verifier(der)->public_key_pem();
   }
 
-  std::string get_subject_name(const Pem& cert)
-  {
-    return make_verifier(cert)->subject();
-  }
-
   bool Verifier::verify_hash(
     const uint8_t* hash,
     size_t hash_size,

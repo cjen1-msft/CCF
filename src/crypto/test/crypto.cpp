@@ -482,7 +482,6 @@ TEST_CASE("Verifier reports certificate properties")
 
   // RDNs are separated by ", "
   CHECK(issuer_verifier->subject() == "CN=issuer");
-  CHECK(get_subject_name(issuer_cert) == "CN=issuer");
   CHECK(endorsed_verifier->subject() == "CN=subject, O=org");
 
   // Serial numbers are random 16-byte integers, printed as upper-case hex

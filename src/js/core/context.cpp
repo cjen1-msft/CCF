@@ -164,49 +164,6 @@ namespace ccf::js::core
     return {ctx, val};
   };
 
-  JSValue Context::extract_string_array(
-    JSValueConst& argv, std::vector<std::string>& out)
-  {
-    auto args = wrap(argv);
-
-    if (JS_IsArray(ctx, argv) == 0)
-    {
-      return JS_ThrowTypeError(ctx, "First argument must be an array");
-    }
-
-    auto len_val = args["length"];
-    uint32_t len = 0;
-    if (JS_ToUint32(ctx, &len, len_val.val) != 0)
-    {
-      return ccf::js::core::constants::Exception;
-    }
-
-    if (len == 0)
-    {
-      return JS_ThrowRangeError(
-        ctx, "First argument must be a non-empty array");
-    }
-
-    for (uint32_t i = 0; i < len; i++)
-    {
-      auto arg_val = args[i];
-      if (!arg_val.is_str())
-      {
-        return JS_ThrowTypeError(
-          ctx, "First argument must be an array of strings, found non-string");
-      }
-      auto s = to_str(arg_val);
-      if (!s)
-      {
-        return JS_ThrowTypeError(
-          ctx, "Failed to extract C string from JS string at position %d", i);
-      }
-      out.push_back(*s);
-    }
-
-    return ccf::js::core::constants::Undefined;
-  }
-
   std::pair<std::string, std::optional<std::string>> Context::error_message()
   {
     auto exception_val = wrap(JS_GetException(ctx));
@@ -440,15 +397,6 @@ namespace ccf::js::core
       ctx, reinterpret_cast<const char*>(buf.data()), buf.size()));
   }
 
-  JSWrappedValue Context::new_type_error(const char* fmt, ...) const
-  {
-    va_list ap;
-    va_start(ap, fmt);
-    auto r = wrap(JS_ThrowTypeError(ctx, fmt, ap));
-    va_end(ap);
-    return r;
-  }
-
   JSWrappedValue Context::new_internal_error(const char* fmt, ...) const
   {
     va_list ap;
@@ -456,15 +404,6 @@ namespace ccf::js::core
     auto r = wrap(JS_ThrowInternalError(ctx, fmt, ap));
     va_end(ap);
     return r;
-  }
-
-  JSWrappedValue Context::new_tag_value(int tag, int32_t val) const
-  {
-// "compound literals are a C99-specific feature"
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wc99-extensions"
-    return wrap(JS_MKVAL(tag, val));
-#pragma clang diagnostic pop
   }
 
   JSWrappedValue Context::new_c_function(
@@ -478,11 +417,6 @@ namespace ccf::js::core
   {
     return wrap(JS_NewCFunction2(
       ctx, func, name, arg_count, JS_CFUNC_getter, JS_CFUNC_getter_magic));
-  }
-
-  JSWrappedValue Context::duplicate_value(JSValueConst original) const
-  {
-    return wrap(JS_DupValue(ctx, original));
   }
 
   JSWrappedValue Context::eval(

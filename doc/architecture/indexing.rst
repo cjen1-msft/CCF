@@ -32,9 +32,7 @@ CCF provides the following strategies, which applications can use directly or ex
 
 - ``VisitEachEntryInMap`` requests every transaction in order, and calls ``visit_entry()`` for each key-value pair written to a target map.
   It is the base for the other built-in strategies.
-- ``SeqnosByKey_InMemory<M>`` records, in memory, the sequence number of every transaction which writes to each key of a map ``M``.
-- ``SeqnosByKey_Bucketed<M>`` records the same information, but bounds its memory use by offloading completed ranges of results to disk (see `Bucketed Strategies`_).
-  ``SeqnosForValue_Bucketed<V>`` applies the same approach to a single-value map ``V``.
+- ``SeqnosByKey_Bucketed<M>`` records the sequence number of every transaction which writes to each key of a map ``M``, and bounds its memory use by offloading completed ranges of results to disk (see `Bucketed Strategies`_).
 - ``LazyStrategy<Base>`` wraps another strategy so that it only indexes transactions up to the highest sequence number passed to ``extend_index_to()``, rather than indexing the whole ledger eagerly.
   The C++ logging sample uses ``LazyStrategy<SeqnosByKey_Bucketed<RecordsMap>>`` to serve historical range queries (see :ref:`build_apps/example_cpp:Indexing`).
 
@@ -69,8 +67,8 @@ To answer a query, the strategy loads the buckets covering the requested range f
 A single query may therefore cover at most ``(max_buckets - 1) * seqnos_per_bucket`` transactions; larger ranges are rejected with an exception.
 While any required bucket is still being loaded, the query returns ``std::nullopt``, and a later query returns the complete result once loading has finished.
 
-``SeqnosByKey_Bucketed`` and ``SeqnosForValue_Bucketed`` can only be constructed for public maps.
-Applications which need to index private maps can use an in-memory strategy, or implement their own.
+``SeqnosByKey_Bucketed`` can only be constructed for public maps.
+Applications which need to index private maps can implement their own strategy.
 
 Rebuilding the Index
 ~~~~~~~~~~~~~~~~~~~~

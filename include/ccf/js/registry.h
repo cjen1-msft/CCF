@@ -134,15 +134,6 @@ namespace ccf::js
       ccf::js::Bundle& bundle, ccf::kv::ReadOnlyTx& tx);
 
     /**
-     * Retrieve property definition for a single JS endpoint.
-     */
-    ccf::ApiResult get_custom_endpoint_properties_v1(
-      ccf::endpoints::EndpointProperties& properties,
-      ccf::kv::ReadOnlyTx& tx,
-      const ccf::RESTVerb& verb,
-      const ccf::endpoints::URI& uri);
-
-    /**
      * Retrieve content of a single JS module.
      */
     ccf::ApiResult get_custom_endpoint_module_v1(

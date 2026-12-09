@@ -57,8 +57,7 @@ static std::vector<ActionDesc> create_actions(
   ExpectedSeqNos& seqnos_saluton,
   ExpectedSeqNos& seqnos_1,
   ExpectedSeqNos& seqnos_2,
-  ExpectedSeqNos& seqnos_set,
-  ExpectedSeqNos& seqnos_value)
+  ExpectedSeqNos& seqnos_set)
 {
   std::vector<ActionDesc> actions;
   actions.push_back({seqnos_hello, [](size_t i, ccf::kv::Tx& tx) {
@@ -93,14 +92,6 @@ static std::vector<ActionDesc> create_actions(
                        if (i % 5 == 0)
                        {
                          tx.wo(set_a)->insert("set key");
-                         return true;
-                       }
-                       return false;
-                     }});
-  actions.push_back({seqnos_value, [](size_t i, ccf::kv::Tx& tx) {
-                       if (i % 6 == 0)
-                       {
-                         tx.wo(value_a)->put("value doesn't matter");
                          return true;
                        }
                        return false;
@@ -288,16 +279,9 @@ TEST_CASE("Integrated cache" * doctest::test_suite("lfs"))
   auto index_set = std::make_shared<StratSet>(set_a, node_context, 100, 4);
   REQUIRE(indexer.install_strategy(index_set));
 
-  using StratValue =
-    ccf::indexing::strategies::SeqnosForValue_Bucketed<decltype(value_a)>;
-  auto index_value =
-    std::make_shared<StratValue>(value_a, node_context, 100, 4);
-  REQUIRE(indexer.install_strategy(index_value));
-
-  ExpectedSeqNos seqnos_hello, seqnos_saluton, seqnos_1, seqnos_2, seqnos_set,
-    seqnos_value;
+  ExpectedSeqNos seqnos_hello, seqnos_saluton, seqnos_1, seqnos_2, seqnos_set;
   auto actions = create_actions(
-    seqnos_hello, seqnos_saluton, seqnos_1, seqnos_2, seqnos_set, seqnos_value);
+    seqnos_hello, seqnos_saluton, seqnos_1, seqnos_2, seqnos_set);
   create_transactions(kv_store, actions);
 
   auto tick_until_caught_up = [&]() {
@@ -383,50 +367,6 @@ TEST_CASE("Integrated cache" * doctest::test_suite("lfs"))
     }
   };
 
-  auto fetch_all_value = [&](
-                           auto& strat,
-                           const auto& expected,
-                           bool should_fail = false) {
-    auto range_start = 0;
-    auto range_end = request_range;
-
-    while (true)
-    {
-      LOG_TRACE_FMT(
-        "Fetching {} from {} to {}", strat->get_name(), range_start, range_end);
-
-      auto results = strat->get_write_txs_in_range(range_start, range_end);
-
-      size_t retries = 0;
-      while (!results.has_value())
-      {
-        REQUIRE(++retries <= current_seqno + 1);
-        const auto flushed = flush_lfs(board);
-        if (should_fail && flushed == 0)
-        {
-          return;
-        }
-        // This required an async load from disk
-        REQUIRE(flushed > 0);
-
-        results = strat->get_write_txs_in_range(range_start, range_end);
-      }
-
-      REQUIRE(check_seqnos(expected, results, false));
-
-      if (range_end == current_seqno)
-      {
-        REQUIRE(!should_fail);
-        break;
-      }
-      else
-      {
-        range_start = range_end + 1;
-        range_end = std::min(range_start + request_range, current_seqno);
-      }
-    }
-  };
-
   {
     INFO("Old entries must be fetched asynchronously");
 
@@ -474,7 +414,6 @@ TEST_CASE("Integrated cache" * doctest::test_suite("lfs"))
     fetch_all(index_b, 2, seqnos_2);
 
     fetch_all(index_set, "set key", seqnos_set);
-    fetch_all_value(index_value, seqnos_value);
   }
 
   {
@@ -492,7 +431,6 @@ TEST_CASE("Integrated cache" * doctest::test_suite("lfs"))
 
       fetch_all(index_b, 1, seqnos_1, true);
       fetch_all(index_set, "set key", seqnos_set, true);
-      fetch_all_value(index_value, seqnos_value, true);
 
       REQUIRE(index_b->get_indexed_watermark() == current);
       REQUIRE_FALSE(
@@ -511,7 +449,6 @@ TEST_CASE("Integrated cache" * doctest::test_suite("lfs"))
       fetch_all(index_b, 2, seqnos_2);
 
       fetch_all(index_set, "set key", seqnos_set);
-      fetch_all_value(index_value, seqnos_value);
     };
 
     // Note: We delete/corrupt every file, since we don't know which files apply

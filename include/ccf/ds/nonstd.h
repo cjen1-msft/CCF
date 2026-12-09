@@ -66,13 +66,6 @@ namespace ccf::nonstd
   template <typename T>
   static constexpr bool dependent_false_v = dependent_false<T>::value;
 
-  template <typename T, T>
-  struct value_dependent_false : public std::false_type
-  {};
-
-  template <typename T, T t>
-  static constexpr bool value_dependent_false_v = dependent_false<T>::value;
-
   /** split is based on Python's str.split
    */
   static inline std::vector<std::string_view> split(
@@ -191,17 +184,6 @@ namespace ccf::nonstd
     const auto start = std::min(s.find_first_not_of(trim_chars), s.size());
     const auto end = std::min(s.find_last_not_of(trim_chars) + 1, s.size());
     return s.substr(start, end - start);
-  }
-
-  /// Iterate through tuple, calling functor on each element
-  template <size_t I = 0, typename F, typename... Ts>
-  static void tuple_for_each(const std::tuple<Ts...>& t, const F& f)
-  {
-    if constexpr (I < sizeof...(Ts))
-    {
-      f(std::get<I>(t));
-      tuple_for_each<I + 1>(t, f);
-    }
   }
 
   static void close_fd(int* fd)

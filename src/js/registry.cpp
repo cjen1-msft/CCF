@@ -899,35 +899,6 @@ namespace ccf::js
 
   template <typename Base>
   ccf::ApiResult BaseDynamicJSEndpointRegistryT<Base>::
-    get_custom_endpoint_properties_v1(
-      ccf::endpoints::EndpointProperties& properties,
-      ccf::kv::ReadOnlyTx& tx,
-      const ccf::RESTVerb& verb,
-      const ccf::endpoints::URI& uri)
-  {
-    try
-    {
-      auto* endpoints = tx.ro<ccf::endpoints::EndpointsMap>(metadata_map);
-      const auto key = ccf::endpoints::EndpointKey{uri, verb};
-
-      auto it = endpoints->get(key);
-      if (it.has_value())
-      {
-        properties = it.value();
-        return ApiResult::OK;
-      }
-
-      return ApiResult::NotFound;
-    }
-    catch (const std::exception& e)
-    {
-      LOG_FAIL_FMT("{}", e.what());
-      return ApiResult::InternalError;
-    }
-  }
-
-  template <typename Base>
-  ccf::ApiResult BaseDynamicJSEndpointRegistryT<Base>::
     get_custom_endpoint_module_v1(
       std::string& code,
       ccf::kv::ReadOnlyTx& tx,

@@ -340,28 +340,12 @@ namespace ccf::crypto
     return true;
   }
 
-  std::unique_ptr<COSECertVerifier_OpenSSL> COSECertVerifier_OpenSSL::from_any(
-    const std::vector<uint8_t>& certificate)
-  {
-    return std::unique_ptr<COSECertVerifier_OpenSSL>(
-      new COSECertVerifier_OpenSSL(
-        cose_key_from_certificate(certificate, CertificateFormat::AUTO)));
-  }
-
   std::unique_ptr<COSECertVerifier_OpenSSL> COSECertVerifier_OpenSSL::from_pem(
     const Pem& pem)
   {
     return std::unique_ptr<COSECertVerifier_OpenSSL>(
       new COSECertVerifier_OpenSSL(
         cose_key_from_certificate(pem.raw(), CertificateFormat::PEM)));
-  }
-
-  std::unique_ptr<COSECertVerifier_OpenSSL> COSECertVerifier_OpenSSL::from_der(
-    const std::vector<uint8_t>& der)
-  {
-    return std::unique_ptr<COSECertVerifier_OpenSSL>(
-      new COSECertVerifier_OpenSSL(
-        cose_key_from_certificate(der, CertificateFormat::DER)));
   }
 
   COSEKeyVerifier_OpenSSL::COSEKeyVerifier_OpenSSL(const Pem& public_key_) :
@@ -496,21 +480,9 @@ namespace ccf::crypto
     return false;
   }
 
-  COSEVerifierUniquePtr make_cose_verifier_any_cert(
-    const std::vector<uint8_t>& cert)
-  {
-    return COSECertVerifier_OpenSSL::from_any(cert);
-  }
-
   COSEVerifierUniquePtr make_cose_verifier_from_pem_cert(const Pem& pem)
   {
     return COSECertVerifier_OpenSSL::from_pem(pem);
-  }
-
-  COSEVerifierUniquePtr make_cose_verifier_from_der_cert(
-    const std::vector<uint8_t>& der)
-  {
-    return COSECertVerifier_OpenSSL::from_der(der);
   }
 
   COSEVerifierUniquePtr make_cose_verifier_from_key(const Pem& public_key)

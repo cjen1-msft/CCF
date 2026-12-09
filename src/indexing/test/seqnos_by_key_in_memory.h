@@ -7,30 +7,60 @@
 #include "ccf/seq_no_collection.h"
 
 #include <format>
+#include <iterator>
+#include <unordered_map>
 
 namespace ccf::indexing::strategies
 {
-  // A simple Strategy which stores one large map in-memory
+  // Simple in-memory Strategy used by indexing unit tests.
   class SeqnosByKey_InMemory_Untyped : public VisitEachEntryInMap
   {
   protected:
-    // Key is the raw value of a KV key.
-    // Value is every SeqNo which talks about that key.
     std::unordered_map<ccf::ByteVector, SeqNoCollection> seqnos_by_key;
-
-    // Mutex guarding access to seqnos_by_key
     ccf::ds::Mutex lock;
 
     void visit_entry(
       const ccf::TxID& tx_id,
       const ccf::ByteVector& k,
-      const ccf::ByteVector& v) override;
+      const ccf::ByteVector& v) override
+    {
+      (void)v;
+      std::lock_guard<ccf::ds::Mutex> guard(lock);
+      seqnos_by_key[k].insert(tx_id.seqno);
+    }
 
     std::optional<SeqNoCollection> get_write_txs_impl(
       const ccf::ByteVector& serialised_key,
       ccf::SeqNo from,
       ccf::SeqNo to,
-      std::optional<size_t> max_seqnos = std::nullopt);
+      std::optional<size_t> max_seqnos = std::nullopt)
+    {
+      std::lock_guard<ccf::ds::Mutex> guard(lock);
+      const auto it = seqnos_by_key.find(serialised_key);
+      if (it != seqnos_by_key.end())
+      {
+        SeqNoCollection& seqnos = it->second;
+        auto from_it = seqnos.lower_bound(from);
+        auto to_it = from_it;
+
+        if (
+          max_seqnos.has_value() &&
+          static_cast<size_t>(std::distance(from_it, seqnos.end())) >
+            *max_seqnos)
+        {
+          std::advance(to_it, *max_seqnos);
+        }
+        else
+        {
+          to_it = seqnos.upper_bound(to);
+        }
+
+        SeqNoCollection sub_range(from_it, to_it);
+        return sub_range;
+      }
+
+      return SeqNoCollection();
+    }
 
   public:
     SeqnosByKey_InMemory_Untyped(const std::string& map_name_) :
@@ -60,8 +90,6 @@ namespace ccf::indexing::strategies
 
       if (to > current_txid.seqno)
       {
-        // If the requested range hasn't been populated yet, indicate
-        // that with nullopt
         return std::nullopt;
       }
 

@@ -22,7 +22,7 @@ Application Endpoint Registration
 
 .. doxygenclass:: ccf::endpoints::EndpointRegistry
    :project: CCF
-   :members: install, set_default
+   :members: install
 
 .. doxygenclass:: ccf::CommonEndpointRegistry
    :project: CCF

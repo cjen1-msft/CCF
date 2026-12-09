@@ -294,16 +294,6 @@ namespace ccf::endpoints
     }
   }
 
-  void EndpointRegistry::set_default(
-    EndpointFunction f, const AuthnPolicies& ap)
-  {
-    auto tmp = std::make_shared<Endpoint>();
-    tmp->func = f;
-    tmp->authn_policies = ap;
-
-    default_endpoint = std::move(tmp);
-  }
-
   void EndpointRegistry::build_api(
     nlohmann::json& document, ccf::kv::ReadOnlyTx& tx)
   {
@@ -463,11 +453,6 @@ namespace ccf::endpoints
       {
         return matches[0];
       }
-    }
-
-    if (default_endpoint != nullptr)
-    {
-      return default_endpoint;
     }
 
     return nullptr;
