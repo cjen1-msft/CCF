@@ -519,6 +519,15 @@ namespace ccf
         throw std::logic_error(
           "This node holds no ML-DSA service key to activate");
       }
+      // Opening and activating in one proposal would look like a service
+      // that had a PQ key from creation, backdating the start of trust.
+      auto* endorsements = tx.rw<PreviousServiceIdentityEndorsement>(
+        Tables::PREVIOUS_SERVICE_IDENTITY_ENDORSEMENT);
+      if (!endorsements->get_version_of_previous_write(IdentityType::CLASSICAL))
+      {
+        throw std::logic_error(
+          "PQ activation must follow the service opening transaction");
+      }
 
       const auto pq_service_cert = ccf::crypto::create_self_signed_cert(
         pq_service_key,
@@ -541,9 +550,7 @@ namespace ccf
       {
         throw std::logic_error("Failed to endorse the PQ service identity");
       }
-      tx.wo<ccf::PreviousServiceIdentityEndorsement>(
-          ccf::Tables::PREVIOUS_SERVICE_IDENTITY_ENDORSEMENT)
-        ->put(IdentityType::PQ, pq_endorsement.value());
+      endorsements->put(IdentityType::PQ, pq_endorsement.value());
     }
 
     static bool is_service_created(
@@ -724,25 +731,18 @@ namespace ccf
       std::optional<ccf::CoseEndorsement> pq_endorsement = std::nullopt;
       if (pq_service_key != nullptr)
       {
-        // The PQ chain continues only from a PQ endorsement written with the
-        // previous CLASSICAL one, by the opening of the previous service, so
-        // that the PQ back-endorsement has the same epochs and previous root
-        // as the CLASSICAL one. Otherwise the previous service, if any, had no
-        // PQ identity, and the PQ chain starts with a self-endorsement.
+        // The previous service either opened with PQ or activated it later.
+        // Each back-endorsement links to its own previous write.
         const auto previous_pq_version =
           previous_identity_endorsement->get_version_of_previous_write(
             IdentityType::PQ);
-        const bool continue_pq_chain = previous_pq_version.has_value() &&
-          previous_pq_version ==
-            previous_identity_endorsement->get_version_of_previous_write(
-              IdentityType::CLASSICAL);
-        if (previous_pq_version.has_value() && !continue_pq_chain)
-        {
-          LOG_INFO_FMT(
-            "Previous PQ service identity endorsement at {} was not written by "
-            "the previous service, starting a new PQ endorsement chain",
-            previous_pq_version.value());
-        }
+        const auto previous_classical_version =
+          previous_identity_endorsement->get_version_of_previous_write(
+            IdentityType::CLASSICAL);
+        // An older PQ entry belongs to a service before a classical-only
+        // recovery and must not be linked across that gap.
+        const bool continue_pq_chain = previous_classical_version &&
+          previous_pq_version >= previous_classical_version;
 
         pq_endorsement = sign_previous_identity_endorsement(
           tx, IdentityType::PQ, *pq_service_key, continue_pq_chain, iat);
