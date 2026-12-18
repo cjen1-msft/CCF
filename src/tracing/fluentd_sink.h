@@ -3,6 +3,7 @@
 #pragma once
 
 #include "ccf/ds/locking.h"
+#include "ccf/ds/net_address.h"
 #include "ccf/ds/nonstd.h"
 #include "ccf/fluentd_config.h"
 #include "ds/internal_logger.h"
@@ -16,9 +17,11 @@
 #include <concepts>
 #include <cstdio>
 #include <cstring>
+#include <format>
 #include <limits>
 #include <memory>
 #include <netdb.h>
+#include <optional>
 #include <poll.h>
 #include <span>
 #include <stdexcept>
@@ -58,8 +61,163 @@ namespace ccf::tracing
 
   public:
     using Endpoint = ccf::FluentdConfig;
-    static constexpr uint64_t DROP_REPORT_INTERVAL = 65536;
     static constexpr size_t MAX_PENDING_SEND_FAILURES = 3;
+
+    // Rate-limits drop reports to at most one per interval. Only the consumer
+    // uses this, so producers count drops without reading the clock.
+    class DropReporter
+    {
+      std::chrono::steady_clock::duration interval;
+      std::chrono::steady_clock::time_point last_report;
+      uint64_t reported = 0;
+
+    public:
+      struct Report
+      {
+        uint64_t dropped = 0;
+        std::chrono::steady_clock::duration window{};
+      };
+
+      DropReporter(
+        std::chrono::microseconds interval,
+        std::chrono::steady_clock::time_point now) :
+        // Clamp both ends so negative or very long intervals cannot overflow
+        // the clock.
+        interval(
+          std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+            std::clamp<std::chrono::microseconds>(
+              interval,
+              std::chrono::microseconds{0},
+              std::chrono::duration_cast<std::chrono::microseconds>(
+                std::chrono::steady_clock::duration::max())))),
+        last_report(now)
+      {}
+
+      [[nodiscard]] bool has_unreported(uint64_t total) const
+      {
+        return total != reported;
+      }
+
+      // Returns the drops and elapsed window since the previous report if a
+      // report is due.
+      std::optional<Report> due(
+        uint64_t total, std::chrono::steady_clock::time_point now)
+      {
+        if (!has_unreported(total) || now - last_report < interval)
+        {
+          return std::nullopt;
+        }
+        const Report report{
+          .dropped = total - reported,
+          .window = now - last_report,
+        };
+        reported = total;
+        last_report = now;
+        return report;
+      }
+
+      static std::string format_duration(
+        std::chrono::steady_clock::duration duration)
+      {
+        const auto us = std::max<int64_t>(
+          0,
+          std::chrono::duration_cast<std::chrono::microseconds>(duration)
+            .count());
+        auto format_scaled =
+          [](int64_t value, int64_t scale, int width, const char* unit) {
+            const auto whole = value / scale;
+            const auto frac = value % scale;
+            if (frac == 0)
+            {
+              return std::format("{}{}", whole, unit);
+            }
+            auto frac_str = std::format("{:0{}}", frac, width);
+            while (!frac_str.empty() && frac_str.back() == '0')
+            {
+              frac_str.pop_back();
+            }
+            return std::format("{}.{}{}", whole, frac_str, unit);
+          };
+        if (us >= 1'000'000)
+        {
+          return format_scaled(us, 1'000'000, 6, "s");
+        }
+        if (us >= 1'000)
+        {
+          return format_scaled(us, 1'000, 3, "ms");
+        }
+        return std::format("{}us", us);
+      }
+    };
+
+    static std::string format_tags(const std::vector<std::string>& tags)
+    {
+      std::string formatted = "[";
+      for (size_t i = 0; i < tags.size(); ++i)
+      {
+        if (i != 0)
+        {
+          formatted += ',';
+        }
+        formatted += '"';
+        for (const unsigned char ch : tags[i])
+        {
+          switch (ch)
+          {
+            case '"':
+            {
+              formatted += "\\\"";
+              break;
+            }
+            case '\\':
+            {
+              formatted += "\\\\";
+              break;
+            }
+            case '\b':
+            {
+              formatted += "\\b";
+              break;
+            }
+            case '\f':
+            {
+              formatted += "\\f";
+              break;
+            }
+            case '\n':
+            {
+              formatted += "\\n";
+              break;
+            }
+            case '\r':
+            {
+              formatted += "\\r";
+              break;
+            }
+            case '\t':
+            {
+              formatted += "\\t";
+              break;
+            }
+            default:
+            {
+              if (ch < 0x20 || ch == 0x7f)
+              {
+                formatted += std::format("\\u{:04x}", ch);
+              }
+              else
+              {
+                formatted += static_cast<char>(ch);
+              }
+              break;
+            }
+          }
+        }
+        formatted += '"';
+      }
+      formatted += ']';
+      return formatted;
+    }
 
     static size_t validate(const Endpoint& endpoint, size_t producers = 1)
     {
@@ -85,6 +243,11 @@ namespace ccf::tracing
       {
         throw std::invalid_argument(
           "Trace max_record_bytes must be less than half of max_queued_bytes");
+      }
+      if (std::chrono::microseconds(endpoint.drop_report_interval).count() <= 0)
+      {
+        throw std::invalid_argument(
+          "Fluentd drop_report_interval must be greater than zero");
       }
       unsigned port = 0;
       const auto* end = endpoint.port.data() + endpoint.port.size();
@@ -142,10 +305,14 @@ namespace ccf::tracing
       };
 
       const std::vector<std::string> tag_prefix_allow_list;
+      const std::string name;
+      const std::string tags;
       sockaddr_storage address = {};
       socklen_t address_size = 0;
       Endpoint::Delivery delivery;
       std::vector<std::unique_ptr<SPSCQueue>> queues;
+      uint64_t total_max_records = 0;
+      uint64_t total_max_bytes = 0;
       std::atomic<uint64_t> dropped = 0;
       ccf::ds::Mutex mutex;
       // Producers observe shutdown without taking the transport mutex.
@@ -153,7 +320,8 @@ namespace ccf::tracing
       bool connected CCF_GUARDED_BY(mutex) = false;
       std::chrono::steady_clock::time_point deadline CCF_GUARDED_BY(mutex);
       std::chrono::steady_clock::time_point retry_after CCF_GUARDED_BY(mutex);
-      uint64_t reported = 0;
+      // Consumer-only.
+      DropReporter drop_reporter;
       // Set while the consumer sleeps and this transport can drain, so
       // producers must wake it. Like io_uring's IORING_SQ_NEED_WAKEUP.
       std::atomic<bool> needs_wakeup = false;
@@ -164,12 +332,29 @@ namespace ccf::tracing
       QueueReader reader CCF_GUARDED_BY(mutex);
       bool finished CCF_GUARDED_BY(mutex) = false;
 
+      static uint64_t saturating_mul(uint64_t a, uint64_t b)
+      {
+        if (a != 0 && b > std::numeric_limits<uint64_t>::max() / a)
+        {
+          return std::numeric_limits<uint64_t>::max();
+        }
+        return a * b;
+      }
+
       Transport(const Endpoint& endpoint, size_t producers) :
+        Transport(endpoint, producers, validate(endpoint, producers))
+      {}
+
+      Transport(const Endpoint& endpoint, size_t producers, size_t size) :
         tag_prefix_allow_list(endpoint.tag_prefix_allow_list),
+        name(ccf::make_net_address(endpoint.host, endpoint.port)),
+        tags(format_tags(endpoint.tag_prefix_allow_list)),
         delivery(endpoint.delivery),
+        drop_reporter(
+          std::chrono::microseconds(endpoint.drop_report_interval),
+          std::chrono::steady_clock::now()),
         reader(queues)
       {
-        const auto size = validate(endpoint, producers);
         addrinfo hints = {};
         hints.ai_family = AF_UNSPEC;
         hints.ai_socktype = SOCK_STREAM;
@@ -195,6 +380,8 @@ namespace ccf::tracing
         // Unbound producers share one queue, under unbound_producer_mutex.
         queues.push_back(
           std::make_unique<SPSCQueue>(size, max_bytes, max_record));
+        total_max_records = saturating_mul(queues.size(), size);
+        total_max_bytes = saturating_mul(queues.size(), max_bytes);
       }
 
       [[nodiscard]] bool accepts(std::string_view tag) const
@@ -244,18 +431,40 @@ namespace ccf::tracing
           std::chrono::steady_clock::now() >= deadline;
       }
 
-      void report_drops()
+      void report_drops(bool is_connected)
       {
         const auto total = dropped.load(std::memory_order_relaxed);
-        const auto crossings = total / DROP_REPORT_INTERVAL;
-        while (reported < crossings)
+        // Only read the clock when there is something to report.
+        if (!drop_reporter.has_unreported(total))
         {
-          ++reported;
-          LOG_FAIL_FMT(
-            "Dropped {} trace events (observed {})",
-            reported * DROP_REPORT_INTERVAL,
-            total);
+          return;
         }
+        const auto report =
+          drop_reporter.due(total, std::chrono::steady_clock::now());
+        if (!report.has_value())
+        {
+          return;
+        }
+        uint64_t queued_records = 0;
+        uint64_t queued_bytes = 0;
+        for (const auto& queue : queues)
+        {
+          const auto queue_usage = queue->usage();
+          queued_records += queue_usage.records;
+          queued_bytes += queue_usage.bytes;
+        }
+        LOG_FAIL_FMT(
+          "Fluentd exporter dropped records: endpoint={} tags={} state={} "
+          "queued_records={}/{} queued_bytes={}/{} dropped={} window={}",
+          name,
+          tags,
+          is_connected ? "connected" : "disconnected",
+          queued_records,
+          total_max_records,
+          queued_bytes,
+          total_max_bytes,
+          report->dropped,
+          DropReporter::format_duration(report->window));
       }
 
       void disconnect() CCF_REQUIRES(mutex)
@@ -523,13 +732,20 @@ namespace ccf::tracing
           bool poll = false;
           for (const auto& t : transports)
           {
+            bool is_connected = false;
+            bool transport_finished = false;
             {
               ccf::ds::MutexGuard lock(t->mutex);
               progress |= t->step();
-              finished &= t->finished;
+              transport_finished = t->finished;
+              finished &= transport_finished;
               poll |= t->needs_polling();
+              is_connected = t->connected;
             }
-            t->report_drops();
+            if (!transport_finished)
+            {
+              t->report_drops(is_connected);
+            }
           }
           if (finished)
           {

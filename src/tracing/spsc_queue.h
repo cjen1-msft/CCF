@@ -56,6 +56,12 @@ namespace ccf::tracing
     }
 
   public:
+    struct Usage
+    {
+      size_t records = 0;
+      uint64_t bytes = 0;
+    };
+
     static constexpr uint64_t UNLIMITED_BYTES =
       std::numeric_limits<uint64_t>::max();
 
@@ -137,6 +143,23 @@ namespace ccf::tracing
     {
       return tail.load(std::memory_order_acquire) -
         head.load(std::memory_order_relaxed);
+    }
+
+    // Consumer-only snapshot of queued records and their total encoded bytes
+    // taken from a single published tail. Counts queued records only, not
+    // records already popped by the consumer.
+    [[nodiscard]] Usage usage() const
+    {
+      const auto begin = head.load(std::memory_order_relaxed);
+      const auto end = tail.load(std::memory_order_acquire);
+      const auto count = end - begin;
+      uint64_t bytes = 0;
+      const auto capacity = slots.size();
+      for (size_t i = 0; i < count; ++i)
+      {
+        bytes += slots[(read_index + i) % capacity]->size();
+      }
+      return Usage{.records = count, .bytes = bytes};
     }
 
     [[nodiscard]] std::unique_ptr<Record> pop()
